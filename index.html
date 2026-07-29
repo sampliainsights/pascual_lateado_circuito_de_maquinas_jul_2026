@@ -3332,7 +3332,8 @@
         // Las tarjetas por respuesta individual quedan ocultas vía `minicardHide`; los porcentajes
         // de los pills se calculan sobre el reparto completo, así que no los afecta.
         // `pairStart` + `pairEnd` en la siguiente pregunta: ambas comparten una fila de dos columnas.
-        type: 'minicards', section: 'intencion', minicardCols: 3, pairStart: true,
+        // `reverseGroupPills`: se muestran de «No compradores» a «Compradores potenciales».
+        type: 'minicards', section: 'intencion', minicardCols: 3, pairStart: true, reverseGroupPills: true,
         fixedOrder: ['Seguro que sí', 'Probablemente sí', 'No lo sé', 'Probablemente no', 'Seguro que no', 'No lo compraría'],
         minicardHide: ['Seguro que sí', 'Probablemente sí', 'No lo sé', 'Probablemente no', 'Seguro que no'],
         groups: [
@@ -3845,9 +3846,14 @@
         });
         if (unmatched > 0) console.warn('[minicards] respuestas sin grupo asignado:', unmatched);
         const shown = gTotals.filter(g => g.n > 0);
-        if (shown.length > 1) {
+        // `reverseGroupPills` invierte SÓLO la presentación. No se invierte `q.groups` porque su
+        // orden fija la precedencia de emparejamiento: el pase por prefijo recorre los grupos en
+        // orden y «No compradores» empareja con un 'no' suelto, así que ponerlo primero se llevaría
+        // respuestas como «No lo sé exactamente» que corresponden a «Indecisos».
+        const ordered = q.reverseGroupPills ? shown.slice().reverse() : shown;
+        if (ordered.length > 1) {
           groupPillsHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">` +
-            shown.map(g => `<div style="display:flex;align-items:center;gap:7px;background:${g.color}12;border:1.5px solid ${g.color}35;border-radius:8px;padding:5px 11px;white-space:nowrap;">
+            ordered.map(g => `<div style="display:flex;align-items:center;gap:7px;background:${g.color}12;border:1.5px solid ${g.color}35;border-radius:8px;padding:5px 11px;white-space:nowrap;">
               <span style="font-size:15px;font-weight:800;color:${g.color};line-height:1;">${pct(g.n, arr.length)}%</span>
               <span style="font-size:9.5px;font-weight:700;color:${g.color};opacity:.85;">${g.label}</span>
             </div>`).join('') + `</div>`;
