@@ -5754,10 +5754,11 @@
     // (la carpeta debe estar compartida como «cualquier persona con el enlace»).
     // ── CONFIGURACIÓN DE FOTOS ─────────────────────────────────────────────
     // 1) OPCIÓN A (recomendada para publicar): fotos locales.
-    //    Crea una carpeta `fotos/` JUNTO a este index.html y mete ahí las
-    //    imágenes. No importa la extensión ni las mayúsculas: el cargador
-    //    prueba automáticamente todas las de PHOTO_EXTS.
-    const PHOTOS_DIR = 'fotos/';
+    //    Si las imágenes están al mismo nivel que este index.html, usa './'.
+    //    Si las guardas en una subcarpeta `fotos/`, cambia esta ruta a 'fotos/'.
+    //    No importa la extensión ni las mayúsculas: el cargador prueba
+    //    automáticamente todas las de PHOTO_EXTS.
+    const PHOTOS_DIR = './';
     const PHOTO_NAMES = ['foto-01', 'foto-02', 'foto-03', 'foto-04', 'foto-05'];
     const PHOTO_EXTS = ['jpeg', 'jpg', 'JPEG', 'JPG', 'png', 'PNG', 'webp'];
 
