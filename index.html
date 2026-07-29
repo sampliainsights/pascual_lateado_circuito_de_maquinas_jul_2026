@@ -1571,6 +1571,46 @@
       background: rgba(0, 0, 0, .8)
     }
 
+    /* Estado "foto no encontrada": evita el icono de imagen rota del navegador */
+    .photo-thumb.photo-missing {
+      cursor: default;
+      background: var(--bg-200);
+      border: 1.5px dashed var(--border-md);
+      box-shadow: none;
+      display: flex;
+      align-items: center;
+      justify-content: center
+    }
+
+    .photo-thumb.photo-missing:hover {
+      transform: none;
+      box-shadow: none
+    }
+
+    .photo-missing-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px;
+      text-align: center;
+      color: var(--txt-3)
+    }
+
+    .photo-missing-inner .pm-name {
+      font-size: 10.5px;
+      font-weight: 700;
+      letter-spacing: .02em;
+      word-break: break-all
+    }
+
+    .photo-missing-inner .pm-hint {
+      font-size: 9.5px;
+      font-weight: 500;
+      opacity: .85
+    }
+
     /* SALES DATA TABLES */
     .data-table-card {
       background: var(--bg-card);
@@ -5712,19 +5752,74 @@
     //   foto-05 ← WhatsApp Image 2026-07-15 at 18.27.43
     // Alternativa: URLs de Drive con formato `https://drive.google.com/thumbnail?id=...&sz=w1000`
     // (la carpeta debe estar compartida como «cualquier persona con el enlace»).
-    const MEDIA_PHOTOS = [
-      'fotos/foto-01.jpeg',
-      'fotos/foto-02.jpeg',
-      'fotos/foto-03.jpeg',
-      'fotos/foto-04.jpeg',
-      'fotos/foto-05.jpeg',
-    ];
+    // ── CONFIGURACIÓN DE FOTOS ─────────────────────────────────────────────
+    // 1) OPCIÓN A (recomendada para publicar): fotos locales.
+    //    Crea una carpeta `fotos/` JUNTO a este index.html y mete ahí las
+    //    imágenes. No importa la extensión ni las mayúsculas: el cargador
+    //    prueba automáticamente todas las de PHOTO_EXTS.
+    const PHOTOS_DIR = 'fotos/';
+    const PHOTO_NAMES = ['foto-01', 'foto-02', 'foto-03', 'foto-04', 'foto-05'];
+    const PHOTO_EXTS = ['jpeg', 'jpg', 'JPEG', 'JPG', 'png', 'PNG', 'webp'];
 
-    const photoSrc = (file) => encodeURI(file);
+    // 2) OPCIÓN B: URLs absolutas (Drive, CDN, GitHub Pages…). Si este array
+    //    NO está vacío tiene prioridad y se ignoran PHOTOS_DIR/PHOTO_NAMES.
+    //    Formato Drive: https://drive.google.com/thumbnail?id=XXXX&sz=w1600
+    //    (la carpeta debe estar compartida como «cualquier persona con el enlace»).
+    const PHOTO_URLS = [];
 
-    // Lightbox sources (full-size local images)
-    const LB_SRCS = MEDIA_PHOTOS.map(photoSrc);
+    const isAbsUrl = (u) => /^(https?:)?\/\//i.test(u) || u.startsWith('data:');
+    const photoSrc = (file) => (isAbsUrl(file) ? file : encodeURI(file));
+
+    // Para cada foto, la lista de rutas candidatas que se probarán en orden.
+    const PHOTO_CANDIDATES = PHOTO_URLS.length
+      ? PHOTO_URLS.map((u) => [photoSrc(u)])
+      : PHOTO_NAMES.map((n) => PHOTO_EXTS.map((e) => photoSrc(PHOTOS_DIR + n + '.' + e)));
+
+    const MEDIA_PHOTOS = PHOTO_CANDIDATES.map((c) => c[0]);
+    const PHOTO_LABELS = PHOTO_URLS.length
+      ? PHOTO_URLS.map((u) => u.split('/').pop())
+      : PHOTO_NAMES.map((n) => PHOTOS_DIR + n + '.' + PHOTO_EXTS[0]);
+
+    // Se sobrescribe con la URL que realmente cargó (ver onPhotoLoad).
+    const LB_SRCS = MEDIA_PHOTOS.slice();
+    const PHOTO_OK = MEDIA_PHOTOS.map(() => false);
     let lbIdx = 0;
+
+    const PHOTO_MISSING_HTML = (i) => `<div class="photo-missing-inner">`
+      + `<svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/><line x1="3" y1="21" x2="21" y2="3"/></svg>`
+      + `<span class="pm-name">${PHOTO_LABELS[i] || ''}</span>`
+      + `<span class="pm-hint">no encontrada</span></div>`;
+
+    // Si una ruta falla, prueba la siguiente extensión. Al agotarlas, deja un
+    // placeholder en lugar del icono de "enlace roto" del navegador.
+    function onPhotoError(img) {
+      const i = Number(img.dataset.idx);
+      const next = Number(img.dataset.try || 0) + 1;
+      const cands = PHOTO_CANDIDATES[i] || [];
+      if (next < cands.length) {
+        img.dataset.try = String(next);
+        img.src = cands[next];
+        return;
+      }
+      const box = img.parentElement && img.parentElement.closest
+        ? img.parentElement.closest('.photo-thumb') : null;
+      if (box) {
+        box.classList.add('photo-missing');
+        box.removeAttribute('onclick');
+        box.innerHTML = PHOTO_MISSING_HTML(i);
+      }
+      console.warn('[fotos] No se pudo cargar la foto ' + (i + 1) + '. Rutas probadas:', cands);
+    }
+
+    // Fija la URL que sí cargó para que el lightbox y el PDF usen la correcta.
+    function onPhotoLoad(img) {
+      const i = Number(img.dataset.idx);
+      LB_SRCS[i] = img.currentSrc || img.src;
+      PHOTO_OK[i] = true;
+    }
+
+    window.onPhotoError = onPhotoError;
+    window.onPhotoLoad = onPhotoLoad;
 
     function buildMedia() {
       const PENDING = `<div style="grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:32px 16px;border:1.5px dashed var(--border-md);border-radius:12px;color:var(--txt-3);text-align:center;"><svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg><span style="font-size:11px;font-weight:600;">Fotos pendientes de la campaña</span></div>`;
@@ -5733,7 +5828,7 @@
         if (!MEDIA_PHOTOS.length) { ph.innerHTML = PENDING; } else
         ph.innerHTML = MEDIA_PHOTOS.map((file, i) => `
           <div class="photo-thumb" onclick="openLightbox(${i})">
-            <img src="${photoSrc(file)}" alt="Máquina Samplia de Pascual Lateado en el centro comercial · foto ${i + 1} de ${MEDIA_PHOTOS.length}" loading="lazy">
+            <img src="${file}" data-idx="${i}" data-try="0" onerror="onPhotoError(this)" onload="onPhotoLoad(this)" alt="Máquina Samplia de Pascual Lateado en el centro comercial · foto ${i + 1} de ${MEDIA_PHOTOS.length}">
             <div class="photo-zoom-icon">
               <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/>
@@ -5747,6 +5842,7 @@
     function openLightbox(idx) {
       if (!LB_SRCS.length) return;
       lbIdx = (idx + LB_SRCS.length) % LB_SRCS.length;
+      if (!PHOTO_OK[lbIdx]) return;
       const img = document.getElementById('lbImg');
       img.src = LB_SRCS[lbIdx];
       img.setAttribute('referrerpolicy', 'no-referrer');
