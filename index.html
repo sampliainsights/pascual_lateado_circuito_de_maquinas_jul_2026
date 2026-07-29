@@ -1378,6 +1378,11 @@
       max-width: 100%
     }
 
+    /* Dentro de la fila de pills el tag de benchmark va a la misma altura que los pills */
+    .score-pill-row .bench-tag {
+      margin-top: 0
+    }
+
     .score-badge {
       display: inline-flex;
       align-items: center;
@@ -3263,9 +3268,15 @@
       pubhtml: `https://docs.google.com/spreadsheets/d/e/${s.key}/pubhtml?gid=${s.gid}&single=true`,
     });
     const BENCH_SCORE = 7.2;          // (no usado en esta campaña)
-    const BENCH_NPS_SCORE = 28;       // Benchmark NPS · Pascual Lateado 2025
+    const BENCH_NPS_SCORE = 28;       // Benchmark NPS Score · Pascual Lateado 2025
+    const BENCH_NPS_AVG = 7.4;        // Benchmark media de recomendación (0-10) · Pascual Lateado 2025
     const BENCH_NPS_LABEL = 'Pascual Lateado 2025';
     const BENCH_INTENCION = 52;       // Benchmark compradores potenciales %
+    // Benchmark del tramo «Satisfechos» en «Interés en más sabores» (escala 1-10).
+    // `BENCH_SATISFECHOS_RANGE` define qué puntos de la escala cuentan como satisfechos:
+    // [7,8] compara el tramo homónimo del gráfico; [7,8,9,10] compararía el top-4-box.
+    const BENCH_SATISFECHOS = 52;
+    const BENCH_SATISFECHOS_RANGE = [7, 8];
     // Internal field name used to tag each row with its origin sheet
     const SOURCE_FIELD = '__source';
 
@@ -3309,6 +3320,7 @@
         sub: 'En una escala del 1 al 10, ¿Cuánto te interesaría probar más sabores de Pascual Lateado?',
         // Sin `showTop2Pills`: el Top 2 Box (9+10) repetía el valor del tramo «Muy satisfechos».
         type: 'bar', section: 'valoracion', numericScale: true, avgPill: true,
+        satisfechosBench: BENCH_SATISFECHOS,   // % «Satisfechos» contra benchmark de categoría
         fixedOrder: ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'],
         scaleColors: true
       },
@@ -3971,7 +3983,6 @@
       const total = values.length;
       const avg = values.reduce((a, b) => a + b, 0) / total;
       const fmt1 = n => n.toFixed(1).replace('.', ',');
-      // (benchmark de recomendación media no disponible en esta campaña)
       const promotores = values.filter(v => v >= 9).length;
       const pasivos = values.filter(v => v >= 7 && v < 9).length;
       const detractores = values.filter(v => v < 7).length;
@@ -3981,6 +3992,10 @@
       const diff = nps - BENCHMARK;
       const above = diff >= 0;
       const DIFF_COLOR = above ? '#4ADE80' : '#FCA5A5';
+      // Segundo benchmark: media de recomendación (0-10) contra Pascual Lateado 2025.
+      const avgDiff = avg - BENCH_NPS_AVG;
+      const avgAbove = avgDiff >= 0;
+      const AVG_DIFF_COLOR = avgAbove ? '#4ADE80' : '#FCA5A5';
       const PROM_COLOR = '#375395';
       const DET_COLOR = '#B51A03';
       const stackedBarHTML = `<div style="display:flex;gap:1px;height:24px;border-radius:8px;overflow:hidden;box-shadow:var(--sh-xs);">
@@ -4028,6 +4043,33 @@
           text-align: center;
           min-width: 140px;
           box-shadow: var(--sh-sm);
+          /* Dos columnas: a la izquierda el NPS Score y la media, a la derecha los benchmarks */
+          display: flex;
+          align-items: stretch;
+          gap: 16px;
+        }
+        .nps-card-main,
+        .nps-card-bench {
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          flex: 1 1 50%;
+          min-width: 0;
+        }
+        .nps-card-bench {
+          gap: 7px;
+          padding-left: 16px;
+          border-left: 1px solid rgba(255,255,255,0.18);
+        }
+        /* Por debajo de ~860px la columna del par es demasiado estrecha: se vuelve a apilar */
+        @media (max-width: 860px) {
+          .nps-minicard { flex-direction: column; gap: 10px; }
+          .nps-card-bench {
+            padding-left: 0;
+            padding-top: 10px;
+            border-left: none;
+            border-top: 1px solid rgba(255,255,255,0.18);
+          }
         }
         .nps-minicard::before {
           content: '';
@@ -4061,22 +4103,32 @@
       </style>
       <div style="display:flex;flex-direction:column;gap:18px;">
         <div class="nps-minicard">
-          <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#AEBCDA;margin-bottom:8px;">NPS Score</div>
-          <div style="font-size:36px;font-weight:800;line-height:1;">${nps > 0 ? '+' : ''}${nps}</div>
-          <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:9px;flex-wrap:wrap;">
-            <div style="display:inline-flex;align-items:baseline;gap:4px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.18);border-radius:999px;padding:3px 10px;">
-              <span style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#D3DBEB;">Media</span>
-              <span style="font-size:14px;font-weight:800;line-height:1;">${fmt1(avg)}</span>
-              <span style="font-size:9px;font-weight:600;color:#D3DBEB;">/10</span>
+          <div class="nps-card-main">
+            <div style="font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:#AEBCDA;margin-bottom:8px;">NPS Score</div>
+            <div style="font-size:36px;font-weight:800;line-height:1;">${nps > 0 ? '+' : ''}${nps}</div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:9px;flex-wrap:wrap;">
+              <div style="display:inline-flex;align-items:baseline;gap:4px;background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.18);border-radius:999px;padding:3px 10px;">
+                <span style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#D3DBEB;">Media</span>
+                <span style="font-size:14px;font-weight:800;line-height:1;">${fmt1(avg)}</span>
+                <span style="font-size:9px;font-weight:600;color:#D3DBEB;">/10</span>
+              </div>
             </div>
+            <div style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#AEBCDA;margin-top:5px;">Media de recomendación (0–10)</div>
           </div>
-          <div style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#AEBCDA;margin-top:5px;">Media de recomendación (0–10)</div>
-          <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.18);">
-            <div style="display:flex;align-items:center;justify-content:center;gap:8px;">
-              <span style="font-size:9px;font-weight:700;color:#D3DBEB;letter-spacing:.03em;">Benchmark ${BENCH_NPS_LABEL} +${BENCHMARK}</span>
+          <div class="nps-card-bench">
+            <div style="font-size:8px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#AEBCDA;">Benchmark ${BENCH_NPS_LABEL}</div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:9px;font-weight:700;color:#D3DBEB;letter-spacing:.03em;">NPS +${BENCHMARK}</span>
               <span style="display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:800;color:${DIFF_COLOR};background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);border-radius:999px;padding:2px 8px;">
                 <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${above ? '<polyline points="18 15 12 9 6 15"/>' : '<polyline points="6 9 12 15 18 9"/>'}</svg>
                 ${above ? '+' : ''}${diff} pts
+              </span>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:9px;font-weight:700;color:#D3DBEB;letter-spacing:.03em;">Media ${fmt1(BENCH_NPS_AVG)} / 10</span>
+              <span style="display:inline-flex;align-items:center;gap:3px;font-size:11px;font-weight:800;color:${AVG_DIFF_COLOR};background:rgba(255,255,255,0.12);border:1px solid rgba(255,255,255,0.2);border-radius:999px;padding:2px 8px;">
+                <svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${avgAbove ? '<polyline points="18 15 12 9 6 15"/>' : '<polyline points="6 9 12 15 18 9"/>'}</svg>
+                ${avgAbove ? '+' : ''}${fmt1(avgDiff)}
               </span>
             </div>
           </div>
@@ -4897,11 +4949,25 @@
             // Frecuencia por punto de la escala 1-10 (mismo criterio que renderScore).
             const freq = {}; for (let i = 1; i <= 10; i++) freq[i] = 0;
             nums.forEach(v => { if (freq[v] !== undefined) freq[v]++; });
+            // `satisfechosBench` compara el tramo de satisfechos con el benchmark de categoría.
+            // Si el tramo coincide con uno de los cuatro bloques, el tag se cuelga de ese pill;
+            // si no (p. ej. un top-4-box 7-10), se añade un pill propio con su porcentaje.
+            const satRange = q.satisfechosBenchRange || BENCH_SATISFECHOS_RANGE;
+            const satKey = satRange.join('-');
+            const hasSatBench = q.satisfechosBench !== undefined && q.satisfechosBench !== null;
+            const satIsBand = hasSatBench && scoreBands.some(b => b.range.join('-') === satKey);
             scoreBands.forEach(b => {
               const cnt = b.range.reduce((s, v) => s + (freq[v] || 0), 0);
               const p = pct(cnt, total);
               pillsHTML.push(`<div class="score-avg-pill" style="border-color:${b.color}44;background:${b.color}12;"><span class="score-avg-label" style="color:${b.color};">${b.label}</span><span class="score-avg-val" style="color:${b.color};">${p}%</span></div>`);
+              if (satIsBand && b.range.join('-') === satKey) pillsHTML.push(benchTagPct(p, q.satisfechosBench));
             });
+            if (hasSatBench && !satIsBand) {
+              const satCnt = satRange.reduce((s, v) => s + (freq[v] || 0), 0);
+              const satPct = pct(satCnt, total);
+              pillsHTML.push(`<div class="score-avg-pill" style="border-color:#37539544;background:#37539512;"><span class="score-avg-label" style="color:#375395;">Satisfechos (${satRange[0]}–${satRange[satRange.length - 1]})</span><span class="score-avg-val" style="color:#375395;">${satPct}%</span></div>`);
+              pillsHTML.push(benchTagPct(satPct, q.satisfechosBench));
+            }
             if (q.showTop2Pills) {
               // Candidatos ordenados de más a menos positivo: se toman los DOS mejores presentes.
               const cands = q.top2Labels || ['Mejor', 'Mucho mejor'];
@@ -5188,8 +5254,9 @@
         ? `Media (1–10) · <strong>${pct(cArr.filter(v => v >= 9).length, cArr.length)}%</strong> muy probable`
         : 'Media de captación en el punto de venta (1–10)';
 
-      // ─ NPS · recomendación (87chETOzDcwfiRoiElGC) vs benchmark Pascual Lateado 2025 (+28).
-      //   Se muestra el NPS Score como cifra principal y la media 0–10 en el subtítulo.
+      // ─ NPS · recomendación (87chETOzDcwfiRoiElGC) vs benchmarks Pascual Lateado 2025:
+      //   NPS Score +28 y media de recomendación 7,4 (0–10). Se muestra el NPS Score como
+      //   cifra principal, la media 0–10 en el subtítulo y ambos deltas como bench-tags.
       const vIdx = getIdx('87chETOzDcwfiRoiElGC');
       const vArr = getColData(rows, vIdx).map(v => parseFloat((v || '').toString().replace(',', '.'))).filter(v => !isNaN(v) && v >= 0 && v <= 10);
       const vTotal = vArr.length;
@@ -5201,7 +5268,15 @@
         const d = vNps - BENCH_NPS_SCORE;
         const cls = Math.abs(d) < 0.5 ? 'neutral' : (d > 0 ? 'up' : 'down');
         const arrow = d > 0 ? '↑' : (d < 0 ? '↓' : '=');
-        document.getElementById('kpiValoracionBench').innerHTML = `<span class="bench-tag ${cls}">${arrow} ${Math.abs(Math.round(d))} pts vs +${BENCH_NPS_SCORE} ${BENCH_NPS_LABEL}</span>`;
+        // Dos benchmarks Pascual Lateado 2025: NPS Score (+28) y media de recomendación (7,4).
+        const dAvg = vAvg - BENCH_NPS_AVG;
+        const clsA = Math.abs(dAvg) < 0.05 ? 'neutral' : (dAvg > 0 ? 'up' : 'down');
+        const arrowA = dAvg > 0 ? '↑' : (dAvg < 0 ? '↓' : '=');
+        document.getElementById('kpiValoracionBench').innerHTML =
+          `<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">`
+          + `<span class="bench-tag ${cls}">${arrow} ${Math.abs(Math.round(d))} pts vs NPS +${BENCH_NPS_SCORE}</span>`
+          + `<span class="bench-tag ${clsA}">${arrowA} ${fmt1(Math.abs(dAvg))} vs media ${fmt1(BENCH_NPS_AVG)}</span>`
+          + `</div>`;
       } else {
         document.getElementById('kpiValoracionBench').innerHTML = '';
       }
@@ -5246,7 +5321,7 @@
       };
       const f1 = n => n.toFixed(1).replace('.', ',');
 
-      // ── 1. NPS · recomendación vs benchmark Pascual Lateado 2025 (+28) ──
+      // ── 1. NPS · recomendación vs benchmarks Pascual Lateado 2025 (NPS +28 · media 7,4) ──
       const vIdx = getIdx('87chETOzDcwfiRoiElGC');
       const vArr = getColData(rows, vIdx).map(v => parseFloat((v || '').toString().replace(',', '.'))).filter(v => !isNaN(v) && v >= 0 && v <= 10);
       if (vArr.length) {
@@ -5256,10 +5331,16 @@
         const cmp = diff >= 0
           ? `<strong>supera en ${Math.round(diff)} puntos</strong> el benchmark de +${BENCH_NPS_SCORE}`
           : `queda <strong>${Math.abs(Math.round(diff))} puntos por debajo</strong> del benchmark de +${BENCH_NPS_SCORE}`;
+        const dAvg = vAvg - BENCH_NPS_AVG;
+        const cmpAvg = Math.abs(dAvg) < 0.05
+          ? `<strong>iguala</strong> el benchmark de ${f1(BENCH_NPS_AVG)}`
+          : (dAvg > 0
+            ? `queda <strong>${f1(dAvg)} puntos por encima</strong> del benchmark de ${f1(BENCH_NPS_AVG)}`
+            : `queda <strong>${f1(Math.abs(dAvg))} puntos por debajo</strong> del benchmark de ${f1(BENCH_NPS_AVG)}`);
         insights.push({
           icon: ICON.star,
           title: `NPS de ${nps > 0 ? '+' : ''}${nps} y recomendación media de ${f1(vAvg)}/10`,
-          body: `La disposición a recomendar Pascual Lateado alcanza un <strong>NPS de ${nps > 0 ? '+' : ''}${nps}</strong>, que ${cmp} de ${BENCH_NPS_LABEL}. Comparado contra la propia marca del año anterior, este indicador mide si la activación ha movido la aguja de la prescripción y no solo el volumen de prueba.`
+          body: `La disposición a recomendar Pascual Lateado alcanza un <strong>NPS de ${nps > 0 ? '+' : ''}${nps}</strong>, que ${cmp} de ${BENCH_NPS_LABEL}; la <strong>media de recomendación es de ${f1(vAvg)}/10</strong>, que ${cmpAvg}. Comparado contra la propia marca del año anterior, este indicador mide si la activación ha movido la aguja de la prescripción y no solo el volumen de prueba.`
         });
       }
 
